@@ -59,6 +59,11 @@ public class TripViewModelTest {
         }
 
         @Override
+        public void clearStatus(String tripId, String tripType, Student student) {
+            recorded.add(tripId + ":" + student.getId() + "=cleared");
+        }
+
+        @Override
         public void completeTrip(String tripId, @Nullable Long startMillis, long endMillis,
                                  List<String> carriedIds, List<Student> leaveTrip, Callback<Void> c) {
             carried = carriedIds;
@@ -193,14 +198,46 @@ public class TripViewModelTest {
     }
 
     @Test
-    public void marksAreSavedAndUntickingIsNotWritten() {
+    public void untickingRemovesTheSavedMark() {
         startActive(TripRepository.PICKUP);
         vm.setStatus(amani, true);
         vm.setStatus(baraka, false);
         vm.setStatus(baraka, null);
-        assertEquals(Arrays.asList("trip1:s1=true", "trip1:s2=false"), repo.recorded);
+        // The saved "not picked" must go too, or it comes back on resume and in the records.
+        assertEquals(Arrays.asList("trip1:s1=true", "trip1:s2=false", "trip1:s2=cleared"), repo.recorded);
         assertNull(vm.statusFor(baraka));
         assertEquals(2, vm.unmarkedCount());
+    }
+
+    @Test
+    public void untickingAPickedUpChildClearsTheLocalPickupStatus() {
+        startActive(TripRepository.PICKUP);
+        vm.setStatus(amani, true);
+        assertTrue(amani.getPickupStatus().isPicked());
+        vm.setStatus(amani, null);
+        assertNull(amani.getPickupStatus());
+        assertEquals(Arrays.asList("trip1:s1=true", "trip1:s1=cleared"), repo.recorded);
+    }
+
+    @Test
+    public void clearingAChildThatWasNeverMarkedWritesNothing() {
+        startActive(TripRepository.DROPOFF);
+        vm.setStatus(chiku, null);
+        assertTrue(repo.recorded.isEmpty());
+    }
+
+    @Test
+    public void untickingAResumedMarkClearsItFromTheTrip() {
+        vm.load(details(TripRepository.PICKUP));
+        repo.studentsCallback.onResult(Arrays.asList(amani, baraka, chiku));
+        repo.openTripCallback.onResult(new TripRepository.OpenTrip("old", TripRepository.PICKUP, 1L));
+        Map<String, Boolean> saved = new HashMap<>();
+        saved.put("s2", true);
+        repo.statusesCallback.onResult(saved);
+        assertEquals(Boolean.TRUE, vm.statusFor(baraka));
+
+        vm.setStatus(baraka, null);
+        assertEquals(Collections.singletonList("old:s2=cleared"), repo.recorded);
     }
 
     @Test

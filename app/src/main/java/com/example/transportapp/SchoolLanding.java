@@ -1,19 +1,31 @@
 package com.example.transportapp;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.cardview.widget.CardView;
 
 import com.google.firebase.firestore.AggregateSource;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class SchoolLanding extends AppCompatActivity {
 
@@ -29,6 +41,19 @@ public class SchoolLanding extends AppCompatActivity {
     private TextView studentsEnrolledText, routesTraveledText, activeVehiclesText, inactiveVehiclesText, activeDriversText, inactiveDriversText;
 
     private Button reportsButton;
+
+    /** Open SOS / unconfirmed-child alerts, live while this screen is visible. */
+    private View alertsBanner;
+    private TextView alertsTitle, alertsHint;
+    private ListenerRegistration alertsListener;
+
+    // School phones now get a push for every SOS and unconfirmed child (notifySchoolAlert).
+    private final ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted) {
+                    Toast.makeText(this, R.string.school_notifications_off, Toast.LENGTH_LONG).show();
+                }
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -89,6 +114,64 @@ public class SchoolLanding extends AppCompatActivity {
 
         reportsButton.setOnClickListener(v -> openActivity(Reports.class));
         findViewById(R.id.inviteCodeButton).setOnClickListener(v -> InviteCodes.showDialog(this));
+
+        alertsBanner = findViewById(R.id.schoolAlertsBanner);
+        alertsTitle = findViewById(R.id.schoolAlertsTitle);
+        alertsHint = findViewById(R.id.schoolAlertsHint);
+        alertsBanner.setOnClickListener(v -> openActivity(SchoolAlertsActivity.class));
+        findViewById(R.id.schoolAlertsButton).setOnClickListener(v -> openActivity(SchoolAlertsActivity.class));
+
+        TransportMessagingService.ensureChannel(this);
+        askForNotificationPermission();
+    }
+
+    private void askForNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        alertsListener = SchoolAlertsActivity.openAlerts(db).addSnapshotListener((snapshots, e) -> {
+            if (e != null) {
+                Log.w("SchoolLanding", "Could not load school alerts", e);
+                return;
+            }
+            if (snapshots == null) return;
+            List<SchoolAlert> open = new ArrayList<>();
+            for (DocumentSnapshot doc : snapshots.getDocuments()) open.add(SchoolAlert.from(doc));
+            showAlerts(open);
+        });
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (alertsListener != null) alertsListener.remove();
+        alertsListener = null;
+    }
+
+    /** Red banner above the records while any alert is open; an SOS is named first. */
+    private void showAlerts(List<SchoolAlert> open) {
+        if (open.isEmpty()) {
+            alertsBanner.setVisibility(View.GONE);
+            return;
+        }
+        alertsBanner.setVisibility(View.VISIBLE);
+        SchoolAlert sos = SchoolAlert.newestSos(open);
+        String count = getResources().getQuantityString(R.plurals.school_alerts_open, open.size(), open.size());
+        if (sos != null) {
+            String bus = sos.vehicle != null && !sos.vehicle.isEmpty() ? sos.vehicle : getString(R.string.not_set);
+            alertsTitle.setText(getString(R.string.school_alerts_sos_banner, bus));
+            alertsHint.setText(getString(R.string.school_alerts_banner_hint_with_count, count));
+        } else {
+            alertsTitle.setText(count);
+            alertsHint.setText(R.string.school_alerts_banner_hint);
+        }
     }
 
     /** Numbers are reloaded each time the school comes back here, e.g. after adding a student. */

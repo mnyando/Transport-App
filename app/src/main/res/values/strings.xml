@@ -433,4 +433,60 @@
         <item quantity="other">%1$d children are already on this bus. Capacity can\'t be lower than that.</item>
     </plurals>
     <string name="search_drivers_hint">Search drivers by name</string>
+
+    <!-- Push notification channel (TransportMessagingService) -->
+    <string name="alert_channel_name">Pick-up, drop-off and emergency alerts</string>
+    <string name="alert_channel_description">Pick-up and drop-off updates, emergency (SOS) alerts, and alerts for the school about children a driver did not confirm.</string>
+    <string name="close">Close</string>
+
+    <!-- School alerts (SchoolAlertsActivity, banner on the School page) -->
+    <string name="title_school_alerts">Alerts</string>
+    <string name="school_alerts_button">Open alerts</string>
+    <string name="school_alerts_intro">SOS calls and children a driver did not confirm. Tap an alert to see the details, and mark it handled once you have dealt with it.</string>
+    <string name="school_alerts_empty">No open alerts.</string>
+    <string name="school_alerts_load_failed">Could not load alerts</string>
+    <plurals name="school_alerts_open">
+        <item quantity="one">%d alert needs attention</item>
+        <item quantity="other">%d alerts need attention</item>
+    </plurals>
+    <string name="school_alerts_sos_banner">SOS: emergency on bus %1$s</string>
+    <string name="school_alerts_banner_hint">Children a driver did not confirm. Tap to see them.</string>
+    <string name="school_alerts_banner_hint_with_count">%1$s. Tap to see them.</string>
+    <string name="school_notifications_off">Notifications are off, so SOS and missed-child alerts only show while the app is open.</string>
+    <string name="school_alert_mark_handled">Mark as handled</string>
+    <string name="school_alert_mark_all">Mark all as handled</string>
+    <plurals name="school_alert_mark_all_confirm">
+        <item quantity="one">Mark %d alert as handled?</item>
+        <item quantity="other">Mark all %d alerts as handled? Only do this once each one has been dealt with.</item>
+    </plurals>
+    <string name="school_alert_handled">Marked as handled</string>
+    <string name="school_alert_update_failed">Could not update the alert</string>
+    <string name="school_alert_driver">Driver %1$s</string>
+    <string name="school_alert_detail_child">Child: %1$s (%2$s)</string>
+    <string name="school_alert_detail_bus">Bus: %1$s</string>
+    <string name="school_alert_detail_driver">Driver: %1$s</string>
+    <string name="school_alert_detail_time">Reported: %1$s</string>
+    <string name="school_alert_title_sos">SOS · Bus %1$s</string>
+    <string name="school_alert_title_not_picked">Not picked up · Bus %1$s</string>
+    <string name="school_alert_title_pickup_unconfirmed">Pick-up not confirmed · Bus %1$s</string>
+    <string name="school_alert_title_not_dropped">Not dropped off · Bus %1$s</string>
+    <string name="school_alert_title_dropoff_unconfirmed">Drop-off not confirmed · Bus %1$s</string>
+    <string name="school_alert_title_end_of_day">Not dropped off by evening · Bus %1$s</string>
+    <string name="school_alert_title_other">Alert · Bus %1$s</string>
+
+    <!-- Student IDs are also the record's document ID (StudentIds) -->
+    <string name="error_student_id_invalid" tools:ignore="TypographyDashes">"This ID can't be used. Student IDs can't contain \"/\" (use \"-\" instead, for example 2024-015) and can't be only dots."</string>
+
+    <!-- Modify Route: choosing the bus -->
+    <string name="select_vehicle_placeholder">Select Vehicle</string>
+    <string name="error_choose_vehicle_for_route">Choose a bus for this route</string>
+    <string name="vehicles_still_loading">Buses are still loading, try again in a moment</string>
+    <string name="route_vehicle_missing">"This route's bus (%1$s) is not in the bus list. Choose a bus before saving."</string>
+    <string name="route_no_bus">no bus</string>
+    <string name="route_move_title">Move children to another bus?</string>
+    <plurals name="route_move_children">
+        <item quantity="one">The %1$d child on this route will move from %2$s to %3$s.</item>
+        <item quantity="other">The %1$d children on this route will move from %2$s to %3$s.</item>
+    </plurals>
+    <string name="route_move_confirm">Move and save</string>
 </resources>

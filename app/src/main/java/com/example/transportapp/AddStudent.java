@@ -103,6 +103,13 @@ public class AddStudent extends AppCompatActivity {
             return;
         }
 
+        // The ID becomes the record's document ID, so it can't contain "/" (StudentIds).
+        if (!StudentIds.isValid(studentId)) {
+            studentIdInput.setError(getString(R.string.error_student_id_invalid));
+            studentIdInput.requestFocus();
+            return;
+        }
+
         String parentEmail = ParentEmails.normalize(parentEmailInput.getText().toString());
         if (!ParentEmails.isValid(parentEmail)) {
             parentEmailInput.setError("Enter the email the parent will sign in with");

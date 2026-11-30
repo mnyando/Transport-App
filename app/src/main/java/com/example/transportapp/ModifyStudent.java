@@ -34,6 +34,8 @@ public class ModifyStudent extends AppCompatActivity {
     private List<Student> studentList;
     private String selectedStudentId = null;
     private String originalGrade = null;
+    /** The ID number as loaded; only a changed ID is checked, so older records still save. */
+    private String originalStudentId = null;
     /** Grade whose students are being loaded; older responses for another grade are ignored. */
     private String loadingGrade = null;
     private List<String> routeList;
@@ -182,6 +184,7 @@ public class ModifyStudent extends AppCompatActivity {
 
     private void onStudentClicked(Student student) {
         selectedStudentId = student.getId();
+        originalStudentId = student.getStudentId();
         originalGrade = student.getGrade() != null ? student.getGrade() :
                 filterDropdown.getSelectedItem() != null ? filterDropdown.getSelectedItem().toString() : "";
 
@@ -238,6 +241,7 @@ public class ModifyStudent extends AppCompatActivity {
     private void clearForm() {
         selectedStudentId = null;
         originalGrade = null;
+        originalStudentId = null;
         studentNameInput.setText("");
         studentIdInput.setText("");
         parentNameInput.setText("");
@@ -266,6 +270,13 @@ public class ModifyStudent extends AppCompatActivity {
                 homeLocation.isEmpty() || grade.isEmpty() || route.isEmpty()) {
             Log.w(TAG, "checkAndSaveStudentData: Validation failed - empty fields");
             Toast.makeText(this, "Please fill all fields and select a class and route", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Same ID rule as Add Student (the ID is a document ID there), for a changed ID only.
+        if (!studentId.equals(originalStudentId) && !StudentIds.isValid(studentId)) {
+            studentIdInput.setError(getString(R.string.error_student_id_invalid));
+            studentIdInput.requestFocus();
             return;
         }
 

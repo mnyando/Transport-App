@@ -196,9 +196,14 @@ public class TripViewModel extends ViewModel {
         TripState s = state.getValue();
         if (!canMark() || s.tripId == null || student.getId() == null || details == null) return;
         if (status == null) {
-            // Unticked: back to "not marked". Nothing is written; the summary treats the child
-            // as unconfirmed.
-            statuses.remove(student.getId());
+            // Unticked: back to "not marked". The earlier mark was already saved, so remove it
+            // too; otherwise it came back when the trip was resumed, and a child unticked from
+            // "picked up" still looked picked up to the end-of-day check and the reports.
+            Boolean previous = statuses.remove(student.getId());
+            if (previous != null) {
+                if (details.isPickup()) student.setPickupStatus(null);
+                repository.clearStatus(s.tripId, details.tripType, student);
+            }
             return;
         }
         statuses.put(student.getId(), status);

@@ -8,6 +8,7 @@ import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -38,8 +39,10 @@ public class ModifyRoute extends AppCompatActivity {
     private String selectedRouteId;
     /** The route as loaded, so a save can tell what changed and move its students with it. */
     private Route selectedRoute;
+    /** Position 0 is a "Select Vehicle" placeholder, so a missing bus is never replaced silently. */
     private List<String> vehicleNamesList;
     private ArrayAdapter<String> vehicleAdapter;
+    private boolean vehiclesLoaded;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -88,6 +91,7 @@ public class ModifyRoute extends AppCompatActivity {
                 .get()
                 .addOnSuccessListener(queryDocumentSnapshots -> {
                     vehicleNamesList.clear();
+                    vehicleNamesList.add(getString(R.string.select_vehicle_placeholder));
                     for (QueryDocumentSnapshot document : queryDocumentSnapshots) {
                         String vehicleName = document.getString("vehicleName");
                         if (vehicleName != null) {
@@ -95,7 +99,8 @@ public class ModifyRoute extends AppCompatActivity {
                         }
                     }
                     vehicleAdapter.notifyDataSetChanged();
-                    if (vehicleNamesList.isEmpty()) {
+                    vehiclesLoaded = true;
+                    if (vehicleNamesList.size() <= 1) {
                         Toast.makeText(this, "No vehicles found", Toast.LENGTH_SHORT).show();
                     }
                 })
@@ -118,6 +123,12 @@ public class ModifyRoute extends AppCompatActivity {
     }
 
     private void onRouteSelected(Route route) {
+        // Until the buses are loaded the route's bus can't be shown; saving then would have
+        // moved the route (and every child on it) to whichever bus came first.
+        if (!vehiclesLoaded) {
+            Toast.makeText(this, R.string.vehicles_still_loading, Toast.LENGTH_SHORT).show();
+            return;
+        }
         selectedRouteId = route.getId();
         selectedRoute = route;
         routeNameInput.setText(route.getRouteName());
@@ -126,12 +137,16 @@ public class ModifyRoute extends AppCompatActivity {
         pickupTimeInput.setText(route.getPickupTime()); // Set pickup time from database
         dropOffTimeInput.setText(route.getDropOffTime()); // Set drop-off time from database
 
-        // Set the Spinner to the route's vehicle
-        int position = vehicleAdapter.getPosition(route.getVehicle());
-        if (position >= 0) {
+        // Set the Spinner to the route's vehicle. If that bus is not in the list, show the
+        // placeholder and say so: the school must pick the bus, never get the first one by default.
+        int position = route.getVehicle() != null ? vehicleAdapter.getPosition(route.getVehicle()) : -1;
+        if (position > 0) {
             vehicleDropdown.setSelection(position);
         } else {
-            vehicleDropdown.setSelection(0); // Default to first item if not found
+            vehicleDropdown.setSelection(0);
+            String bus = route.getVehicle() != null && !route.getVehicle().isEmpty()
+                    ? route.getVehicle() : getString(R.string.route_no_bus);
+            Toast.makeText(this, getString(R.string.route_vehicle_missing, bus), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -149,6 +164,10 @@ public class ModifyRoute extends AppCompatActivity {
         String pickupTime = pickupTimeInput.getText().toString().trim(); // Get pickup time
         String dropOffTime = dropOffTimeInput.getText().toString().trim(); // Get drop-off time
 
+        if (vehicleDropdown.getSelectedItemPosition() <= 0) {
+            Toast.makeText(this, R.string.error_choose_vehicle_for_route, Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (routeName.isEmpty() || totalDistanceStr.isEmpty() || routeDescription.isEmpty() ||
                 selectedVehicle.isEmpty() || pickupTime.isEmpty() || dropOffTime.isEmpty()) {
             Toast.makeText(this, "Please fill out all fields and select a vehicle", Toast.LENGTH_SHORT).show();
@@ -232,6 +251,20 @@ public class ModifyRoute extends AppCompatActivity {
                             Toast.LENGTH_LONG).show();
                     return;
                 }
+            }
+            if (vehicleChanged && children > 0) {
+                // Moving children to another bus is a big change: say exactly what will happen.
+                String from = oldVehicle != null && !oldVehicle.isEmpty() ? oldVehicle : getString(R.string.route_no_bus);
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.route_move_title)
+                        .setMessage(getResources().getQuantityString(R.plurals.route_move_children,
+                                (int) children, (int) children, from, selectedVehicle))
+                        .setPositiveButton(R.string.route_move_confirm, (d, w) -> saveRoute(routeId, updatedData,
+                                oldName, routeName, selectedVehicle, pickupTime, dropOffTime, studentsNeedUpdate))
+                        .setNegativeButton(android.R.string.cancel, (d, w) -> updateRouteButton.setEnabled(true))
+                        .setOnCancelListener(d -> updateRouteButton.setEnabled(true))
+                        .show();
+                return;
             }
             saveRoute(routeId, updatedData, oldName, routeName, selectedVehicle,
                     pickupTime, dropOffTime, studentsNeedUpdate);

@@ -64,6 +64,10 @@
             android:label="@string/title_driver_report"
             android:exported="false" />
         <activity
+            android:name=".SchoolAlertsActivity"
+            android:label="@string/title_school_alerts"
+            android:exported="false" />
+        <activity
             android:name=".Reports"
             android:label="@string/title_reports"
             android:exported="false" />

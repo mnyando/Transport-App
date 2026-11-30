@@ -6,7 +6,7 @@ const path = require("path");
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
 const {
   doc, getDoc, setDoc, updateDoc, addDoc, getDocs, collection, collectionGroup, query, where, orderBy, limit,
-  serverTimestamp,
+  serverTimestamp, deleteField, deleteDoc,
 } = require("firebase/firestore");
 
 const RULES = process.env.RULES_FILE || path.join(__dirname, "..", "firestore.rules");
@@ -123,6 +123,10 @@ const driver1 = { email: "driver1@example.com", email_verified: true };
   await check("unlinked driver sees nothing", assertFails(byBus(dNo, "BUS 1")));
   await check("driver records pick-up status", assertSucceeds(updateDoc(doc(d1, "students/Grade 1/studentList/S1"),
     { currentTripId: "T1", pickupStatus: { isPicked: true } })));
+  await check("driver clears an un-ticked pick-up from the child", assertSucceeds(updateDoc(doc(d1, "students/Grade 1/studentList/S1"),
+    { pickupStatus: deleteField(), pickupTime: deleteField() })));
+  await check("driver cannot clear the parent email", assertFails(updateDoc(doc(d1, "students/Grade 1/studentList/S1"),
+    { parentEmail: deleteField() })));
   await check("driver cannot change the parent email", assertFails(updateDoc(doc(d1, "students/Grade 1/studentList/S1"),
     { parentEmail: "attacker@example.com" })));
   await check("driver cannot change parent links", assertFails(updateDoc(doc(d1, "students/Grade 1/studentList/S1"),
@@ -150,6 +154,8 @@ const driver1 = { email: "driver1@example.com", email_verified: true };
   await check("driver closes an abandoned trip", assertSucceeds(updateDoc(doc(d1, "trips/T1"), { completed: true, abandoned: true })));
   await check("driver cannot touch another driver's trip", assertFails(updateDoc(doc(d1, "trips/T2"), { completed: true })));
   await check("driver writes trip status for a child", assertSucceeds(setDoc(doc(d1, "trips/T1/pickupStatus/S1"), { status: true })));
+  await check("driver removes an un-ticked status from own trip", assertSucceeds(deleteDoc(doc(d1, "trips/T1/pickupStatus/S1"))));
+  await check("driver cannot remove a status from another trip", assertFails(deleteDoc(doc(d1, "trips/T2/pickupStatus/S2"))));
   await check("driver reads statuses to resume a trip", assertSucceeds(getDocs(collection(d1, "trips/T1/pickupStatus"))));
   await check("driver cannot write status on another trip", assertFails(setDoc(doc(d1, "trips/T2/pickupStatus/S2"), { status: true })));
   await check("parent cannot read trips", assertFails(getDoc(doc(pA, "trips/T1"))));
@@ -168,6 +174,16 @@ const driver1 = { email: "driver1@example.com", email_verified: true };
   await check("driver raises SOS for school", assertSucceeds(addDoc(collection(d1, "schoolAlerts"),
     { type: "sos", driverId: "LIC1", vehicle: "BUS 1" })));
   await check("parent cannot read school alerts", assertFails(getDocs(collection(pA, "schoolAlerts"))));
+  const openAlerts = (db) => getDocs(query(collection(db, "schoolAlerts"), where("resolved", "==", false)));
+  await check("school lists open alerts (School page banner and Alerts screen)", assertSucceeds(openAlerts(school)));
+  await check("driver cannot list school alerts", assertFails(openAlerts(d1)));
+  const sos = await addDoc(collection(d1, "schoolAlerts"), { type: "sos", driverId: "LIC1", vehicle: "BUS 1", resolved: false });
+  await check("school marks an alert handled", assertSucceeds(updateDoc(doc(school, "schoolAlerts/" + sos.id),
+    { resolved: true, resolvedAt: serverTimestamp(), resolvedBy: "school1" })));
+  await check("school cannot rewrite an alert", assertFails(updateDoc(doc(school, "schoolAlerts/" + sos.id),
+    { message: "nothing happened" })));
+  await check("driver cannot mark an alert handled", assertFails(updateDoc(doc(d1, "schoolAlerts/" + sos.id),
+    { resolved: true })));
 
   console.log("Bus location and chat");
   await check("parent sees own child's bus", assertSucceeds(getDoc(doc(pA, "busGroups/BUS 1"))));

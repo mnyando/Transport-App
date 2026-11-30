@@ -102,8 +102,17 @@ final class StudentRecords {
     static void save(Context context, FirebaseFirestore db, Map<String, Object> fields, String grade,
                      String route, @Nullable Existing existing, Result result) {
         String docId = existing != null ? existing.docId : String.valueOf(fields.get("studentId"));
-        DocumentReference target = studentRef(db, grade, docId);
-        DocumentReference source = existing != null ? studentRef(db, existing.grade, existing.docId) : null;
+        DocumentReference target;
+        DocumentReference source;
+        try {
+            target = studentRef(db, grade, docId);
+            source = existing != null ? studentRef(db, existing.grade, existing.docId) : null;
+        } catch (IllegalArgumentException e) {
+            // Not a valid document ID (e.g. contains "/"). The screens check first; never crash.
+            Log.w(TAG, "Invalid student record path", e);
+            result.onFailed(context.getString(R.string.error_student_id_invalid), null);
+            return;
+        }
 
         Task<QuerySnapshot> routeTask = db.collection(FirestorePaths.ROUTES)
                 .whereEqualTo("routeName", route).limit(1).get();

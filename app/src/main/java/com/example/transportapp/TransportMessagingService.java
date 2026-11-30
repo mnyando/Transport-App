@@ -20,8 +20,8 @@ import com.google.firebase.messaging.RemoteMessage;
 import java.util.Map;
 
 /**
- * Receives pick-up / drop-off push messages sent by the {@code sendParentPush} Cloud Function
- * and keeps the device token up to date.
+ * Receives push messages from the Cloud Functions (pick-up / drop-off and SOS alerts for parents,
+ * school alerts for school accounts, bus chat) and keeps the device token up to date.
  *
  * The function sends a "notification" payload, which Android shows by itself while the app is
  * in the background. This service shows it while the app is in the foreground and also handles
@@ -49,20 +49,21 @@ public class TransportMessagingService extends FirebaseMessagingService {
         if (body == null) body = data.get("message");
         if (title == null && body == null) return;
 
-        showNotification(this, title != null ? title : getString(R.string.app_name), body);
+        // Messages with a tag (e.g. one per trip for school alerts) replace the earlier one.
+        showNotification(this, title != null ? title : getString(R.string.app_name), body, data.get("tag"));
     }
 
     static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
-                    "Pick-up and drop-off alerts", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("Tells you when your child is picked up or dropped off, or if they were not.");
+                    context.getString(R.string.alert_channel_name), NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription(context.getString(R.string.alert_channel_description));
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             if (manager != null) manager.createNotificationChannel(channel);
         }
     }
 
-    private static void showNotification(Context context, String title, String body) {
+    private static void showNotification(Context context, String title, String body, String tag) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -84,7 +85,11 @@ public class TransportMessagingService extends FirebaseMessagingService {
                 .setAutoCancel(true)
                 .setContentIntent(pending);
 
-        NotificationManagerCompat.from(context)
-                .notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+        if (tag != null && !tag.isEmpty()) {
+            NotificationManagerCompat.from(context).notify(tag, 0, builder.build());
+        } else {
+            NotificationManagerCompat.from(context)
+                    .notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+        }
     }
 }

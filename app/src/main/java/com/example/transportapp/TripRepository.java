@@ -37,6 +37,12 @@ public interface TripRepository {
     void recordStatus(String tripId, String tripType, Student student, boolean done, long nowMillis);
 
     /**
+     * Removes a status saved earlier on this trip (the driver tapped the selected button again),
+     * from the trip and from the student record, so the child is "not marked" everywhere.
+     */
+    void clearStatus(String tripId, String tripType, Student student);
+
+    /**
      * Closes the trip. {@code carriedIds} are the children marked done (saved as
      * {@code studentIds}, used for attendance and trip history); {@code leaveTrip} are the
      * children whose {@code currentTripId} is cleared.

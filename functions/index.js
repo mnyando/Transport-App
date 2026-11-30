@@ -131,18 +131,34 @@ function isDriverStaff(data) {
     && (data.status || "Active") !== "Not Active" && !!normEmail(data.email);
 }
 
+/**
+ * School accounts are set up by an administrator and are never changed by staff links. Without
+ * this, saving a school admin's email on a driver staff record turned the admin into a driver
+ * and locked them out of the School page.
+ */
+function isSchoolRole(role) {
+  return String(role || "").trim().toLowerCase() === "school";
+}
+
 async function unlinkStaff(db, staffId, keepUid) {
   const linked = await db.collection("users").where("staffId", "==", staffId).get();
   await Promise.all(linked.docs
-    .filter((doc) => doc.id !== keepUid)
+    .filter((doc) => doc.id !== keepUid && !isSchoolRole(doc.get("role")))
     .map((doc) => doc.ref.update({
       role: "parent",
       staffId: admin.firestore.FieldValue.delete(),
     })));
 }
 
+/** Makes the account a driver for this staff record. Returns false for a school account. */
 async function linkUser(db, uid, staffId) {
-  await db.collection("users").doc(uid).set({ role: "driver", staffId }, { merge: true });
+  const ref = db.collection("users").doc(uid);
+  return db.runTransaction(async (tx) => {
+    const profile = await tx.get(ref);
+    if (isSchoolRole(profile.get("role"))) return false;
+    tx.set(ref, { role: "driver", staffId }, { merge: true });
+    return true;
+  });
 }
 
 exports.linkStaffAccount = onDocumentWritten("staff/{staffId}", async (event) => {
@@ -168,20 +184,26 @@ exports.linkStaffAccount = onDocumentWritten("staff/{staffId}", async (event) =>
   await unlinkStaff(db, staffId, authUser.uid);
   const profile = await db.collection("users").doc(authUser.uid).get();
   if (!profile.exists) return; // linked when the profile is created
-  await linkUser(db, authUser.uid, staffId);
+  if (!(await linkUser(db, authUser.uid, staffId))) {
+    logger.warn("Staff email belongs to a school account; not linked as a driver", { staffId });
+    return;
+  }
   logger.info("Linked driver account", { staffId });
 });
 
 exports.onUserProfileCreated = onDocumentCreated("users/{uid}", async (event) => {
   const db = admin.firestore();
-  const email = normEmail(event.data && event.data.get("email"));
+  // School profiles are created by an administrator and must stay school accounts.
+  if (!event.data || isSchoolRole(event.data.get("role"))) return;
+  const email = normEmail(event.data.get("email"));
   if (!email) return;
   const staff = await db.collection("staff").where("email", "==", email).limit(5).get();
   const driver = staff.docs.find((doc) => isDriverStaff(doc.data()));
   if (!driver) return;
   await unlinkStaff(db, driver.id, event.params.uid);
-  await linkUser(db, event.params.uid, driver.id);
-  logger.info("Linked new driver account", { staffId: driver.id });
+  if (await linkUser(db, event.params.uid, driver.id)) {
+    logger.info("Linked new driver account", { staffId: driver.id });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -209,7 +231,7 @@ exports.linkMyStaffAccount = require("firebase-functions/v2/https").onCall(async
   if (!profile.exists) return { linked: false, reason: "no_profile" };
   const role = (profile.get("role") || "").toLowerCase();
   // School accounts are managed by an administrator and are never changed here.
-  if (role === "school") return { linked: false, reason: "school" };
+  if (isSchoolRole(role)) return { linked: false, reason: "school" };
 
   const email = normEmail(auth.token.email);
   const staff = await db.collection("staff").where("email", "==", email).limit(5).get();
@@ -224,7 +246,7 @@ exports.linkMyStaffAccount = require("firebase-functions/v2/https").onCall(async
     return { linked: true, staffId: driver.id };
   }
   await unlinkStaff(db, driver.id, auth.uid);
-  await linkUser(db, auth.uid, driver.id);
+  if (!(await linkUser(db, auth.uid, driver.id))) return { linked: false, reason: "school" };
   logger.info("Linked driver account on sign-in", { staffId: driver.id });
   return { linked: true, staffId: driver.id };
 });
@@ -264,8 +286,12 @@ function busDocId(vehicle) {
   return (vehicle || "").trim().replace("/", "_");
 }
 
-/** Sends one push to every device of the given user documents; drops dead tokens. */
-async function pushToUsers(userDocs, title, body, data) {
+/**
+ * Sends one push to every device of the given user documents; drops dead tokens.
+ * options.tag: a later push with the same tag replaces the earlier one on the phone.
+ * options.urgent: plays the default sound and shows on the lock screen.
+ */
+async function pushToUsers(userDocs, title, body, data, options = {}) {
   const owners = new Map();
   for (const doc of userDocs) {
     for (const token of doc.get("fcmTokens") || []) owners.set(token, doc.ref);
@@ -275,8 +301,17 @@ async function pushToUsers(userDocs, title, body, data) {
   const response = await admin.messaging().sendEachForMulticast({
     tokens,
     notification: { title, body },
-    data: Object.fromEntries(Object.entries(data || {}).map(([k, v]) => [k, String(v ?? "")])),
-    android: { priority: "high", notification: { channelId: "trip_alerts", icon: "ic_notification" } },
+    data: Object.fromEntries(Object.entries({ ...(data || {}), ...(options.tag ? { tag: options.tag } : {}) })
+      .map(([k, v]) => [k, String(v ?? "")])),
+    android: {
+      priority: "high",
+      notification: {
+        channelId: "trip_alerts",
+        icon: "ic_notification",
+        ...(options.tag ? { tag: options.tag } : {}),
+        ...(options.urgent ? { defaultSound: true, visibility: "public" } : {}),
+      },
+    },
   });
   await Promise.all(response.responses.map((r, i) => {
     if (r.success || !r.error || !INVALID_TOKEN_CODES.has(r.error.code)) return null;
@@ -470,6 +505,53 @@ exports.endOfDayCheck = onSchedule({ schedule: END_OF_DAY_SCHEDULE, timeZone: SC
 });
 
 // ---------------------------------------------------------------------------
+// School alerts: SOS from a driver, and children a driver marked as not picked up / not dropped
+// off or left unmarked (TripAlerts.java). The app tells drivers and parents "the school has been
+// alerted", so every school account gets a push straight away; the School page lists the open
+// alerts (SchoolAlertsActivity). The end-of-day check sends its own summary push, so its alerts
+// are skipped here.
+// ---------------------------------------------------------------------------
+
+/** Push title, body, tag and urgency for a schoolAlerts document, or null for none. */
+function schoolAlertPush(alert) {
+  if (!alert || alert.type === "end_of_day") return null;
+  const bus = alert.vehicle ? `bus ${alert.vehicle}` : "a bus";
+  if (alert.type === "sos") {
+    return {
+      title: `SOS on ${bus}`,
+      body: alert.message || `The driver of ${bus} reported an emergency.`,
+      tag: null, // every SOS stays on screen
+      urgent: true,
+    };
+  }
+  if (alert.type !== "pickup" && alert.type !== "dropoff") return null;
+  const pickup = alert.type === "pickup";
+  const name = alert.studentName || "A child";
+  const line = alert.status === "not_done"
+    ? `${name} was marked as not ${pickup ? "picked up" : "dropped off"}.`
+    : `The driver did not confirm that ${name} was ${pickup ? "picked up" : "dropped off"}.`;
+  return {
+    title: `${pickup ? "Pick-up" : "Drop-off"} not confirmed on ${bus}`,
+    body: `${line} See all alerts on the School page.`,
+    // One notification per trip that updates as alerts arrive, instead of one per child.
+    tag: alert.tripId ? `trip_${alert.tripId}` : null,
+    // A child not confirmed as dropped off may still be on the bus.
+    urgent: !pickup,
+  };
+}
+
+exports.notifySchoolAlert = onDocumentCreated("schoolAlerts/{alertId}", async (event) => {
+  const alert = event.data && event.data.data();
+  const push = schoolAlertPush(alert);
+  if (!push) return;
+  const school = await admin.firestore().collection("users").where("role", "==", "school").get();
+  const sent = await pushToUsers(school.docs, push.title, push.body,
+    { type: "school_alert", alertType: alert.type, alertId: event.params.alertId, tripId: alert.tripId },
+    { tag: push.tag, urgent: push.urgent });
+  logger.info("School alert pushed", { id: event.params.alertId, type: alert.type, devices: sent });
+});
+
+// ---------------------------------------------------------------------------
 // Bus chat push (review #11): a new message notifies everyone else in that bus's group —
 // the parents in busGroups/{bus}.parentEmails and the driver linked to that bus.
 // ---------------------------------------------------------------------------
@@ -503,4 +585,4 @@ exports.notifyChatMessage = onDocumentCreated("busGroups/{busId}/messages/{messa
 });
 
 // Pure helpers, exported for the unit tests in functions/test.
-exports._test = { startOfTodayIn, missingDropOff, busDocId };
+exports._test = { startOfTodayIn, missingDropOff, busDocId, isSchoolRole, schoolAlertPush };

@@ -1,7 +1,7 @@
 // Unit tests for the pure helpers in index.js (review #18). Run: cd functions && npm test
 const test = require("node:test");
 const assert = require("node:assert");
-const { startOfTodayIn, missingDropOff, busDocId } = require("../index.js")._test;
+const { startOfTodayIn, missingDropOff, busDocId, isSchoolRole, schoolAlertPush } = require("../index.js")._test;
 
 test("midnight in Johannesburg (UTC+2)", () => {
   const now = new Date("2026-11-13T15:30:00Z"); // 17:30 local
@@ -54,4 +54,40 @@ test("not picked up, or picked up before today, is not reported", () => {
 test("bus document IDs match the app", () => {
   assert.strictEqual(busDocId(" KBX 1/2 "), "KBX 1_2");
   assert.strictEqual(busDocId(null), "");
+});
+
+test("school accounts are recognised whatever the case", () => {
+  assert.strictEqual(isSchoolRole("school"), true);
+  assert.strictEqual(isSchoolRole(" School "), true);
+  assert.strictEqual(isSchoolRole("parent"), false);
+  assert.strictEqual(isSchoolRole("driver"), false);
+  assert.strictEqual(isSchoolRole(undefined), false);
+});
+
+test("an SOS is pushed to the school as urgent and never collapsed", () => {
+  const push = schoolAlertPush({ type: "sos", vehicle: "KBX 1", message: "SOS from Dan on bus KBX 1" });
+  assert.strictEqual(push.title, "SOS on bus KBX 1");
+  assert.strictEqual(push.body, "SOS from Dan on bus KBX 1");
+  assert.strictEqual(push.tag, null);
+  assert.strictEqual(push.urgent, true);
+});
+
+test("an unconfirmed drop-off is urgent and grouped by trip", () => {
+  const push = schoolAlertPush({ type: "dropoff", status: "unmarked", studentName: "Amy", vehicle: "KBX 1", tripId: "T1" });
+  assert.strictEqual(push.title, "Drop-off not confirmed on bus KBX 1");
+  assert.match(push.body, /did not confirm that Amy was dropped off/);
+  assert.strictEqual(push.tag, "trip_T1");
+  assert.strictEqual(push.urgent, true);
+});
+
+test("a child marked not picked up is reported but not urgent", () => {
+  const push = schoolAlertPush({ type: "pickup", status: "not_done", studentName: "Ben", tripId: "T2" });
+  assert.match(push.body, /^Ben was marked as not picked up\./);
+  assert.strictEqual(push.title, "Pick-up not confirmed on a bus");
+  assert.strictEqual(push.urgent, false);
+});
+
+test("end-of-day alerts are not pushed again (the check sends its own summary)", () => {
+  assert.strictEqual(schoolAlertPush({ type: "end_of_day" }), null);
+  assert.strictEqual(schoolAlertPush(null), null);
 });

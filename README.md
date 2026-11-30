@@ -10,7 +10,7 @@ The app opens on a landing screen. **Get Started** leads straight to login or si
 
 | Role | What they can do |
 |---|---|
-| **School** | Add, modify and delete students, staff, vehicles and routes. View driver, student and route reports with charts. |
+| **School** | Add, modify and delete students, staff, vehicles and routes. View driver, student and route reports with charts. See SOS calls and children a driver did not confirm (a red banner on the School page, a push to school phones, and an **Alerts** screen to mark each one handled). |
 | **Driver** | See their assigned bus and route. Start a **pick-up** or **drop-off** trip, mark each child with large buttons, and complete the trip, which tells each parent the status actually recorded. An unfinished trip is resumed, not duplicated. The bus location is shared during the trip, and there is an SOS button. |
 | **Parent** | See their child's details and trip status, follow the bus on a live map during a trip, read alerts, choose which routine alerts to get, and message the bus. |
 
@@ -87,7 +87,8 @@ firebase deploy --only firestore:rules,firestore:indexes,functions
 | Function | What it does |
 |---|---|
 | `sendParentPush` | Sends each pick-up, drop-off and SOS alert to the parent's phones, respecting their alert settings. |
-| `linkStaffAccount`, `onUserProfileCreated` | Link a driver's account to their staff record by email. |
+| `notifySchoolAlert` | Pushes each SOS and each child a driver did not confirm to every school account's phones. |
+| `linkStaffAccount`, `onUserProfileCreated` | Link a driver's account to their staff record by email. School accounts are never changed. |
 | `linkMyStaffAccount` | Called at sign-in: repairs a driver link the two triggers above missed, and reports why when it can't. |
 | `linkMyChildren`, `onStudentWritten` | Link verified parents to their children by account ID, and keep each bus's `studentCount` correct. |
 | `syncBusStaff` | Keeps the driver and attendant names on `busGroups/{bus}` for parents. |

@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 
@@ -197,6 +198,33 @@ public class FirestoreTripRepository implements TripRepository {
                 .document(student.getId())
                 .set(tripStatus)
                 .addOnFailureListener(e -> Log.e(TAG, "Could not save the status on the trip", e));
+    }
+
+    @Override
+    public void clearStatus(String tripId, String tripType, Student student) {
+        if (student.getGrade() == null || student.getId() == null) {
+            Log.e(TAG, "Student record is missing its grade or ID; status not cleared");
+            return;
+        }
+        boolean pickup = PICKUP.equals(tripType);
+        Map<String, Object> updates = new HashMap<>();
+        if (pickup) {
+            updates.put("pickupStatus", FieldValue.delete());
+            updates.put("pickupTime", FieldValue.delete());
+        } else {
+            updates.put("dropoffStatus", FieldValue.delete());
+            updates.put("dropOffTime", FieldValue.delete());
+            // Marking "dropped off" took the child off the trip; until confirmed they are on it.
+            updates.put("currentTripId", tripId);
+        }
+        studentRef(student).update(updates)
+                .addOnFailureListener(e -> Log.e(TAG, "Could not clear the status on the student", e));
+
+        db.collection(FirestorePaths.TRIPS).document(tripId)
+                .collection(pickup ? FirestorePaths.PICKUP_STATUS : FirestorePaths.DROPOFF_STATUS)
+                .document(student.getId())
+                .delete()
+                .addOnFailureListener(e -> Log.e(TAG, "Could not clear the status on the trip", e));
     }
 
     @Override
