@@ -120,8 +120,7 @@ public class SignUp extends AppCompatActivity {
                                                     .addOnCompleteListener(verifyTask -> {
                                                         mAuth.signOut();
                                                         Toast.makeText(SignUp.this,
-                                                                "Account created. We sent a verification link to "
-                                                                        + email + ". Open it, then sign in.",
+                                                                "Account created. Open the link we emailed you, then sign in.",
                                                                 Toast.LENGTH_LONG).show();
                                                         Intent intent = new Intent(SignUp.this, Login.class);
                                                         startActivity(intent);
@@ -145,7 +144,7 @@ public class SignUp extends AppCompatActivity {
                             }
                         } else {
                             Log.e(TAG, "Sign-up failed", task.getException());
-                            Toast.makeText(SignUp.this, "Sign-up failed. Check your email address, or sign in if you already have an account.", Toast.LENGTH_LONG).show();
+                            Toast.makeText(SignUp.this, "Sign-up failed. Check the email, or sign in instead.", Toast.LENGTH_LONG).show();
                         }
                     });
         });

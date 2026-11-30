@@ -57,7 +57,7 @@ public class ParentLanding extends AppCompatActivity {
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 if (!granted) {
                     Toast.makeText(this,
-                            "Notifications are off. You will only see pick-up and drop-off alerts while this screen is open.",
+                            "Notifications are off, so alerts only show while this screen is open.",
                             Toast.LENGTH_LONG).show();
                 }
             });

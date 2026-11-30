@@ -68,7 +68,7 @@
          Raise PrivacyNotice.VERSION when the meaning changes. -->
     <string name="consent_checkbox">I have read the privacy notice and agree that my child\'s details and the bus location are used as described.</string>
     <string name="privacy_notice_link">Read the privacy notice</string>
-    <string name="consent_required">Please read and accept the privacy notice to create an account.</string>
+    <string name="consent_required">Accept the privacy notice to create an account.</string>
     <string name="privacy_notice_title">Privacy notice</string>
     <string name="privacy_notice_text">This app is run by [school name] to keep children safe on school transport.\n\nWhat we keep: your name and email; your child\'s name, grade, route, vehicle, pick-up point and times; pick-up and drop-off records; and bus chat messages.\n\nBus location: the driver\'s phone shares the bus location only while a trip is running. It is removed when the trip ends, and no location history is kept.\n\nWho can see it: you see only your own children and the bus they ride. Drivers see only the children on their bus. School transport staff see all records. Staff phone numbers are not shown to parents; use the bus chat.\n\nHow long: trip and attendance records are kept for [retention period] and then deleted.\n\nYour rights: you can ask [contact email] for a copy of your data, to correct it or to delete your account.</string>
 
@@ -200,15 +200,15 @@
     <string name="error_password_required">Password is required</string>
     <string name="error_sign_in_failed">Sign-in failed. Check your email and password and try again.</string>
     <string name="error_reset_needs_email">Enter your email address above, then tap Forgot password again.</string>
-    <string name="password_reset_sent">If an account uses this email, we have sent it a link to reset the password.</string>
+    <string name="password_reset_sent">If this email has an account, a reset link is on its way.</string>
     <string name="error_profile_missing">Your account profile was not found. Contact the school.</string>
     <string name="error_role_not_allowed">This account cannot use the app. Contact the school.</string>
     <string name="error_role_lookup_failed">Could not load your account. Check your connection and tap Login to try again.</string>
     <string name="error_verify_email_first">Please verify your email first. We sent a new link to your inbox.</string>
     <string name="error_driver_profile_incomplete">Your driver profile is incomplete. Contact the school.</string>
     <string name="sign_out">Sign out</string>
-    <string name="error_hint_permission">Your account is not allowed to do this. Contact the school if you think it should be.</string>
-    <string name="error_hint_connection">Check your internet connection and try again.</string>
+    <string name="error_hint_permission">Ask the school for access.</string>
+    <string name="error_hint_connection">Check your connection.</string>
     <string name="error_hint_retry">Please try again.</string>
     <string name="show_password">Show password</string>
     <string name="hide_password">Hide password</string>
@@ -220,8 +220,8 @@
     <string name="alert_pref_always_on">You will always get an alert if your child was not picked up or dropped off, and for SOS alerts from the bus. Every alert is also listed under Notifications.</string>
     <string name="save">Save</string>
     <string name="alert_settings_saved">Alert settings saved</string>
-    <string name="alert_settings_load_failed">Could not load your alert settings. Check your connection and try again.</string>
-    <string name="alert_settings_save_failed">Could not save your alert settings. Check your connection and try again.</string>
+    <string name="alert_settings_load_failed">Could not load alert settings. Check your connection.</string>
+    <string name="alert_settings_save_failed">Could not save alert settings. Check your connection.</string>
 
     <!-- Delete Student (review #7) -->
     <string name="delete">Delete</string>
@@ -272,7 +272,7 @@
     <string name="trip_leave_message">The trip stays open and you can finish it later from the home screen. Parents will not see the bus on the map until you come back to it.</string>
     <string name="trip_leave">Leave</string>
     <string name="trip_stay">Stay</string>
-    <string name="trip_location_off">Location is off, so parents will not see the bus on the map for this trip.</string>
+    <string name="trip_location_off">Location is off, so parents cannot see the bus on the map.</string>
 
     <!-- Driver home (review #21) -->
     <string name="not_set">Not set</string>
@@ -333,7 +333,7 @@
     <!-- Sign-up invite code (review #2) -->
     <string name="hint_invite_code">School invite code</string>
     <string name="error_invite_code_required">Enter the invite code the school gave you</string>
-    <string name="error_invite_code_wrong">That invite code is not right. Check it with the school and try again.</string>
+    <string name="error_invite_code_wrong">Wrong invite code. Check it with the school.</string>
     <string name="error_sign_up_incomplete">Could not finish creating your account. Please try again.</string>
     <string name="invite_code_title">Parent sign-up code</string>
     <string name="invite_code_message">Parents need this code to create an account. Give it only to families of children on the transport list, and change it if it gets out.</string>
@@ -390,15 +390,15 @@
     <string name="error_route_name_taken">A route called "%1$s" already exists</string>
     <string name="error_vehicle_name_taken">A vehicle called "%1$s" already exists</string>
     <string name="error_bus_too_small_for_route" tools:ignore="PluralsCandidate">%1$s has %2$d free seats, but %3$d children are on this route</string>
-    <string name="error_vehicle_rename_in_use" tools:ignore="PluralsCandidate">This bus is used by %1$d route(s), %2$d staff and %3$d children. Move them to another bus before renaming it.</string>
+    <string name="error_vehicle_rename_in_use" tools:ignore="PluralsCandidate">Used by %1$d routes, %2$d staff and %3$d children. Move them first.</string>
     <string name="error_vehicle_delete_in_use" tools:ignore="PluralsCandidate">This bus is used by %1$d route(s), %2$d staff and %3$d children. Move them to another bus before removing it.</string>
     <string name="error_route_delete_in_use" tools:ignore="PluralsCandidate">%1$d children and %2$d staff are on this route. Move them to another route before removing it.</string>
     <string name="error_driver_limit">%1$s already has 2 drivers</string>
-    <string name="route_update_partial">Route saved, but some children could not be updated. Open the route and save it again.</string>
+    <string name="route_update_partial">Route saved, but some children were not updated</string>
     <string name="checking_links_failed">Could not check what uses this record</string>
     <string name="error_dropoff_before_pickup">Drop-off time must be later than pickup time</string>
     <string name="error_license_required_driver">Drivers need a driving licence number</string>
-    <string name="driver_staff_inactive">Your driver record is marked Not Active. Ask the school to set it to Active, then sign in again.</string>
+    <string name="driver_staff_inactive">Your driver record is Not Active. Ask the school to activate it.</string>
     <string name="driver_staff_not_driver">Your staff record is not set up as a driver. Ask the school to set your role to Driver.</string>
 
     <!-- Trip list (TripAdapter / StudentReportActivity) -->
@@ -452,7 +452,7 @@
     <string name="school_alerts_sos_banner">SOS: emergency on bus %1$s</string>
     <string name="school_alerts_banner_hint">Children a driver did not confirm. Tap to see them.</string>
     <string name="school_alerts_banner_hint_with_count">%1$s. Tap to see them.</string>
-    <string name="school_notifications_off">Notifications are off, so SOS and missed-child alerts only show while the app is open.</string>
+    <string name="school_notifications_off">Notifications are off, so alerts only show while the app is open.</string>
     <string name="school_alert_mark_handled">Mark as handled</string>
     <string name="school_alert_mark_all">Mark all as handled</string>
     <plurals name="school_alert_mark_all_confirm">
@@ -481,7 +481,7 @@
     <string name="select_vehicle_placeholder">Select Vehicle</string>
     <string name="error_choose_vehicle_for_route">Choose a bus for this route</string>
     <string name="vehicles_still_loading">Buses are still loading, try again in a moment</string>
-    <string name="route_vehicle_missing">"This route's bus (%1$s) is not in the bus list. Choose a bus before saving."</string>
+    <string name="route_vehicle_missing">Bus %1$s no longer exists. Choose another bus.</string>
     <string name="route_no_bus">no bus</string>
     <string name="route_move_title">Move children to another bus?</string>
     <plurals name="route_move_children">
